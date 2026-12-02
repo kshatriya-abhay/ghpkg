@@ -65,10 +65,32 @@ setup() { setup_ghpkg; }
   export GHPKG_TEST_OFFLINE=1
   run ghpkg list
   [[ $status -eq 0 ]]
-  [[ ${lines[0]} == PACKAGE*INSTALLED*PKGBUILD*GITHUB ]]
+  [[ ${lines[0]} == PACKAGE*INSTALLED*PKGBUILD*SOURCE ]]
   [[ ${lines[1]} =~ ^app-gh\ +1\.2-1\ +1\.2-1\ +me/app$ ]]
   [[ ${lines[2]} =~ ^other-gh\ +-\ +3\.0-1\ +you/other$ ]]
   [[ ! -s $GHPKG_TEST_LOG/curl ]]
+}
+
+@test "list shows a redirect package's download host" {
+  make_redirect_pkgbuild app-ghpkg 1.0
+  export GHPKG_TEST_OFFLINE=1
+  run ghpkg list
+  [[ $status -eq 0 ]]
+  [[ ${lines[1]} =~ ^app-ghpkg\ +-\ +1\.0-1\ +dl\.example\.com$ ]]
+}
+
+@test "check-update shows a redirect package's new version alongside GitHub ones" {
+  make_pkgbuild app-gh me/app 1.0
+  installed app-gh 1.0-1
+  serve_release me/app v1.0
+  make_redirect_pkgbuild epic-ghpkg 1.0 gaaa111
+  installed epic-ghpkg 1.0-1
+  serve_redirect https://dl.example.com/latest/app.deb 'https://cdn.example.com/builds/1.0%2Bgbbb222/app.deb'
+  run ghpkg check-update
+  [[ $status -eq 0 ]]
+  [[ $output == *"app-gh 1.0-1 (up to date)"* ]]
+  [[ $output == *"epic-ghpkg 1.0-1 -> 1.0-2"* ]]
+  [[ $output == *"1 package can be updated. 1/2 packages up-to-date."* ]]
 }
 
 @test "list with no packages says so" {

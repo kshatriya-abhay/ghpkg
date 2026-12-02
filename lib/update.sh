@@ -8,28 +8,34 @@ use_build_dirs() {
   mkdir -p "$BUILDDIR" "$SRCDEST" "$PKGDEST"
 }
 
-# Points the PKGBUILD at LATEST and fills in its checksums: GitHub's when the
-# release lists them, otherwise the hash of the download. The new PKGBUILD is
+# Points the PKGBUILD at NEXT (and LATEST_BUILD) and fills in its checksums:
+# GitHub's when the release lists them, otherwise the hash of the download. The new PKGBUILD is
 # written next to the old one and moved into place only when it's complete: a
 # new pkgver with the old checksums would never build, and the next update
-# wouldn't fix it, because the PKGBUILD would already be at LATEST.
+# wouldn't fix it, because the PKGBUILD would already be at NEXT.
 bump() {
   local pkg=$1 dir=$GHPKG_ROOT/$1 new src digest sums=() unverified=false
   new=$dir/.PKGBUILD.ghpkg-new
 
-  sed -e "s/^pkgver=.*/pkgver=$LATEST/" -e "s/^pkgrel=.*/pkgrel=1/" "$dir/PKGBUILD" >"$new"
+  sed -e "s/^pkgver=.*/pkgver=${NEXT%-*}/" -e "s/^pkgrel=.*/pkgrel=${NEXT##*-}/" \
+    -e "s/^_build=.*/_build=$LATEST_BUILD/" "$dir/PKGBUILD" >"$new"
 
-  while IFS= read -r src; do
-    digest=$(asset_digest "$(source_url "$src")")
-    if [[ -n $digest ]]; then
-      sums+=("'$digest'")
-    else
-      unverified=true
-    fi
-  done < <(pkgfile_var "$new" source)
+  if [[ -n $REPO ]]; then
+    while IFS= read -r src; do
+      digest=$(asset_digest "$(source_url "$src")")
+      if [[ -n $digest ]]; then
+        sums+=("'$digest'")
+      else
+        unverified=true
+      fi
+    done < <(pkgfile_var "$new" source)
+    ! $unverified || warn "$pkg: GitHub lists no checksum for this release, so it can't be verified. Using the hash of the download."
+  else
+    unverified=true
+    warn "$pkg: $(pkg_origin "$pkg") publishes no checksums, so the download can't be verified. Using its hash."
+  fi
 
   if $unverified; then
-    warn "$pkg: GitHub lists no checksum for this release, so it can't be verified. Using the hash of the download."
     if ! (cd "$dir" && updpkgsums "${new##*/}"); then
       rm -f "$new"
       warn "$pkg: couldn't hash the download, so the PKGBUILD is unchanged."
@@ -83,11 +89,11 @@ update() {
     # install needs sudo.
     $checked_sudo || { require_sudo_terminal "update${*:+ $*}"; checked_sudo=true; }
 
-    heading "$pkg: ${INSTALLED:-not installed} -> $([[ $STATE == release ]] && echo "$LATEST" || echo "$CURRENT")"
+    heading "$pkg: ${INSTALLED:-not installed} -> $([[ $STATE == release ]] && next_label || echo "$CURRENT")"
     bumped=false
     if [[ $STATE == release ]]; then
       bump "$pkg" || { failed+=("$pkg"); continue; }
-      CURRENT=$LATEST-1
+      CURRENT=$NEXT
       bumped=true
     fi
 

@@ -41,6 +41,34 @@ serve() {
   echo "${2:-200}" >"$GHPKG_TEST_HTTP/$key.code"
 }
 
+# serve_redirect URL target [HTTP status]: URL answers with a redirect to target.
+serve_redirect() {
+  local key
+  serve "$1" "${3:-303}" </dev/null
+  key=$(printf '%s' "$1" | sha256sum | cut -c1-16)
+  echo "$2" >"$GHPKG_TEST_HTTP/$key.location"
+}
+
+# make_redirect_pkgbuild name version [build]: a package found through a
+# redirect, with a source named after the version and build, as Epic's are.
+make_redirect_pkgbuild() {
+  local name=$1 version=$2 build=${3:-gaaa111}
+  mkdir -p "$GHPKG_ROOT/$name"
+  cat >"$GHPKG_ROOT/$name/PKGBUILD" <<'EOF'
+pkgname=NAME
+_latest_url=https://dl.example.com/latest/app.deb
+_latest_match='/builds/([0-9.]+)%2B(g[0-9a-f]+)/'
+pkgver=VERSION
+_build=BUILD
+pkgrel=1
+arch=(x86_64)
+url="https://example.com"
+source=("app-$pkgver-$_build.deb::https://cdn.example.com/builds/$pkgver%2B$_build/app.deb")
+sha256sums=('old')
+EOF
+  sed -i -e "s/NAME/$name/" -e "s/VERSION/$version/" -e "s/BUILD/$build/" "$GHPKG_ROOT/$name/PKGBUILD"
+}
+
 # serve_aur json name...: what the AUR answers, for its exact-name lookup and
 # for a name search on each given name.
 serve_aur() {

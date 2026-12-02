@@ -13,7 +13,7 @@ check_update() {
     fi
 
     case $STATE in
-      release) echo "$pkg ${INSTALLED:-$CURRENT} -> $LATEST"; updatable=$((updatable + 1)) ;;
+      release) echo "$pkg ${INSTALLED:-$CURRENT} -> $(next_label)"; updatable=$((updatable + 1)) ;;
       install) echo "$pkg $INSTALLED -> $CURRENT (the PKGBUILD is newer than the installed package)"; updatable=$((updatable + 1)) ;;
       missing) echo "$pkg $CURRENT (not installed)"; missing=$((missing + 1)) ;;
       ok) echo "$pkg $CURRENT (up to date)"; current=$((current + 1)) ;;
@@ -30,19 +30,19 @@ check_update() {
   (( failed == 0 ))
 }
 
-# Every package with its installed version, PKGBUILD version and GitHub repo.
-# Asks GitHub nothing, so it works offline.
+# Every package with its installed version, PKGBUILD version and where it
+# comes from (a GitHub repo, or a download host). Works offline.
 list() {
   local pkg installed rows=()
 
   for pkg in $(all_pkgs); do
     installed=$(pacman -Q "$pkg" 2>/dev/null | awk '{print $2}') || installed=
-    rows+=("$pkg"$'\t'"${installed:--}"$'\t'"$(pkgvar "$pkg" pkgver)-$(pkgvar "$pkg" pkgrel)"$'\t'"$(pkgvar "$pkg" _ghrepo)")
+    rows+=("$pkg"$'\t'"${installed:--}"$'\t'"$(pkgvar "$pkg" pkgver)-$(pkgvar "$pkg" pkgrel)"$'\t'"$(pkg_origin "$pkg")")
   done
 
   if (( ${#rows[@]} == 0 )); then
     echo "No packages yet in $GHPKG_ROOT."
     return
   fi
-  { printf 'PACKAGE\tINSTALLED\tPKGBUILD\tGITHUB\n'; printf '%s\n' "${rows[@]}"; } | column -t -s $'\t'
+  { printf 'PACKAGE\tINSTALLED\tPKGBUILD\tSOURCE\n'; printf '%s\n' "${rows[@]}"; } | column -t -s $'\t'
 }

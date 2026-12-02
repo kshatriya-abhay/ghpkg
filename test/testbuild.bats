@@ -196,3 +196,29 @@ EOF
   [[ $status -eq 0 ]]
   [[ $output != *"has to be on one line"* ]]
 }
+
+# The zst fixture as a redirect package: no _ghrepo, a _latest_url instead.
+redirect_pkgbuild() {
+  zst_pkgbuild
+  sed -i -e '/^_ghrepo=/d' \
+    -e 's|^pkgver=1.0$|_latest_url=https://dl.example.com/latest\n_latest_match="/builds/([0-9.]+)%2B(g[0-9a-f]+)/"\npkgver=1.0\n_build=gaaa111|' \
+    -e 's|^source=.*|source=("$_file::https://cdn.example.com/builds/$pkgver%2B$_build/$_file")|' \
+    "$GHPKG_ROOT/myapp-gh/PKGBUILD"
+}
+
+@test "test-build checks a redirect package's source against where the link points" {
+  redirect_pkgbuild
+  serve_redirect https://dl.example.com/latest 'https://cdn.example.com/builds/1.0%2Bgaaa111/myapp-1.0-1-x86_64.pkg.tar.zst?x=1'
+  run ghpkg test-build myapp-gh
+  [[ $status -eq 0 ]]
+  [[ $output == *"Files: the same 3 files"* ]]
+  [[ $output == *"Source links: the PKGBUILD downloads the file _latest_url points to."* ]]
+}
+
+@test "a redirect package whose source isn't the linked file fails" {
+  redirect_pkgbuild
+  serve_redirect https://dl.example.com/latest 'https://cdn.example.com/builds/1.0%2Bgaaa111/myapp-x86_64.pkg.tar.zst'
+  run ghpkg test-build myapp-gh
+  [[ $status -eq 1 ]]
+  [[ $output == *"No source link is the file _latest_url points to: https://cdn.example.com/builds/1.0%2Bgaaa111/myapp-x86_64.pkg.tar.zst"* ]]
+}

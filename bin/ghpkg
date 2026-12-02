@@ -33,7 +33,7 @@ updated. Each package is a PKGBUILD in ~/.config/pkgbuilds/<name>/.
 Keeping packages updated:
   check-update          List every package and whether it can be updated. Changes nothing.
   update [package...]   Update to the latest release: edit the PKGBUILD, build, install.
-  list                  List the packages, their versions and GitHub repos. Offline.
+  list                  List the packages, their versions and sources. Offline.
   remove <package>      Uninstall a package, and optionally delete its PKGBUILD.
 
 Adding a package:
@@ -61,8 +61,8 @@ command_help() {
     check-update) cat <<'EOF'
 Usage: ghpkg check-update
 
-Asks GitHub for each package's latest release and lists every package with
-its state: up to date, can be updated, or not installed. Ends with a summary
+Asks GitHub for each package's latest release (or, for a package that sets
+_latest_url, where that link redirects) and lists every package with its state: up to date, can be updated, or not installed. Ends with a summary
 line. Changes nothing. Exits 1 if a package couldn't be checked.
 EOF
       ;;
@@ -70,8 +70,9 @@ EOF
 Usage: ghpkg update [package...]
 
 For each package with a newer release: sets the PKGBUILD's pkgver, takes the
-checksums from GitHub (or hashes the download when GitHub lists none), then
-builds and installs it with makepkg -si. pacman asks before changing anything.
+checksums from GitHub (or hashes the download when GitHub lists none, and
+always for a package that sets _latest_url), then builds and installs it with
+makepkg -si. pacman asks before changing anything.
 
 With no names it updates every installed package. Name a package that isn't
 installed yet to install it. Needs a terminal, because sudo asks for a password.
@@ -81,7 +82,7 @@ EOF
 Usage: ghpkg list
 
 Lists every package with its installed version, its PKGBUILD's version and
-its GitHub repo. Doesn't ask GitHub anything, so it works offline.
+its source: a GitHub repo, or the host of its _latest_url. Works offline.
 EOF
       ;;
     remove) cat <<'EOF'

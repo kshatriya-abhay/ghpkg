@@ -24,6 +24,24 @@ For a release with a `.pkg.tar.zst`, `ghpkg add <owner/repo>` does all of this
 in the terminal on its own, asking the same questions. Offer that first; use
 this skill when the user wants your help, or for a `.deb`.
 
+## Apps that aren't on GitHub
+
+ghpkg can also track an app whose download link always redirects to its newest file (Epic's launcher, for example). Its PKGBUILD sets these instead of `_ghrepo`:
+
+```bash
+_latest_url=https://example.com/download/myapp.deb          # the stable link
+_latest_match='/builds/([0-9.]+)%2B(g[0-9a-f]+)/'           # group 1: pkgver; optional group 2: _build
+pkgver=2.1.0
+_build=g1a2b3c4      # only if the pattern has a second group; a new build raises pkgrel
+source=("myapp-$pkgver-$_build.deb::https://cdn.example.com/builds/$pkgver%2B$_build/myapp.deb")
+```
+
+`source=` must rebuild exactly the link `_latest_url` redirects to, without its query string. Change the steps like this:
+
+- **Instead of `inspect` and `describe`:** find the stable link and check it with `curl -sI <link>`: it must answer 301, 302, 303, 307 or 308 with an https `location` that contains the version. Download the file into `~/.cache/ghpkg/sources/` and read it as `deb.md` says. No checksum is published: tell the user the PKGBUILD will use the hash of this download.
+- **Ask the user** about the link and the `_latest_match` pattern, alongside the source and name, and check the name `<app>-ghpkg` (not `-gh`) against the AUR yourself (`https://aur.archlinux.org/rpc/v5/search/<app>`).
+- **The rest is the same:** dependencies, root scripts, layout fixes, the whole PKGBUILD, then `ghpkg test-build`, which checks `source=` against where the link points.
+
 ## Reference files
 
 Read the one that matches the release file, plus `dependencies.md`, before writing anything:

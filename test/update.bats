@@ -220,3 +220,34 @@ pkgbuild() { cat "$GHPKG_ROOT/$1/PKGBUILD"; }
   run ghpkg test-build ../outside
   [[ $status -eq 1 ]]
 }
+
+@test "a redirect package gets the new version, build and the download's hash" {
+  make_redirect_pkgbuild app-ghpkg 1.0 gaaa111
+  installed app-ghpkg 1.0-1
+  serve_redirect https://dl.example.com/latest/app.deb 'https://cdn.example.com/builds/1.1%2Bgbbb222/app.deb'
+
+  run ghpkg update
+  [[ $status -eq 0 ]]
+  [[ $output == *"app-ghpkg: 1.0-1 -> 1.1"* ]]
+  [[ $output == *"dl.example.com publishes no checksums"* ]]
+  grep -qx 'pkgver=1.1' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx '_build=gbbb222' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx 'pkgrel=1' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx "sha256sums=('hash-of-the-download')" "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx 'app-ghpkg 1.1-1' "$GHPKG_TEST_DB/installed"
+}
+
+@test "a new build of the same version installs with pkgrel raised" {
+  make_redirect_pkgbuild app-ghpkg 1.0 gaaa111
+  installed app-ghpkg 1.0-1
+  serve_redirect https://dl.example.com/latest/app.deb 'https://cdn.example.com/builds/1.0%2Bgbbb222/app.deb'
+
+  run ghpkg update
+  [[ $status -eq 0 ]]
+  grep -qx 'pkgrel=2' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx '_build=gbbb222' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx 'app-ghpkg 1.0-2' "$GHPKG_TEST_DB/installed"
+
+  run ghpkg update
+  [[ $output == *"app-ghpkg 1.0-2 is up to date"* ]]
+}

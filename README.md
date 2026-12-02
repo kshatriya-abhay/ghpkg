@@ -5,7 +5,7 @@ Install apps straight from their GitHub releases as real pacman packages, and ke
 Many projects attach a ready-made `.pkg.tar.zst` or `.deb` to every GitHub release. ghpkg keeps a small PKGBUILD for each app that repackages that file. pacman then tracks every file, removes the app cleanly, and checks dependencies, with no AUR helper and nothing compiled.
 
 - **For Arch Linux and Arch-based systems.** It needs `pacman` and `makepkg`.
-- **GitHub releases only,** and prebuilt release files only.
+- **GitHub releases,** plus apps whose download link always redirects to their newest file (see [Apps that aren't on GitHub](#apps-that-arent-on-github)). Prebuilt files only.
 - **x86_64.**
 
 ![ghpkg add storytold/pdfcraft, one frame per step: inspecting the release, choosing the name, conflicts and dependencies, saving the PKGBUILD, a test build, then installing with pacman](docs/ghpkg-add.gif)
@@ -133,6 +133,26 @@ package() {
 ```
 
 If upstream's package has an install script (`.INSTALL`), copy what it does into an `install=` file of your own: the repack leaves the original out.
+
+### Apps that aren't on GitHub
+
+Some apps have a stable download link that redirects to their newest file, such as Epic's launcher. A PKGBUILD for one sets `_latest_url` and `_latest_match` instead of `_ghrepo`:
+
+```bash
+pkgname=myapp-ghpkg
+_latest_url=https://example.com/download/myapp.deb
+_latest_match='/builds/([0-9.]+)%2B(g[0-9a-f]+)/'
+pkgver=2.1.0
+_build=g1a2b3c4
+pkgrel=1
+source=("myapp-$pkgver-$_build.deb::https://cdn.example.com/builds/$pkgver%2B$_build/myapp.deb")
+sha256sums=('…')
+```
+
+- **ghpkg asks where `_latest_url` redirects,** without downloading, and matches `_latest_match` against that link. Its first group is the version. An optional second group is the build, kept in `_build`, for upstreams that ship new files under the same version: a new build raises `pkgrel`.
+- **Such sites publish no checksums,** so `ghpkg update` uses the hash of the download, and says so.
+- **Name it `<app>-ghpkg`,** not `-gh`, and check that the AUR doesn't have that name.
+- **`ghpkg test-build`** checks that `source=` downloads the file `_latest_url` points to. `inspect`, `describe` and `add` work with GitHub only, so write the PKGBUILD by hand or with the agent skill.
 
 ## Omarchy
 

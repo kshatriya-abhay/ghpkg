@@ -38,4 +38,7 @@ if [[ -n $out ]]; then
 else
   cat "$body"
 fi
-[[ -z $write ]] || printf '%b' "${write//%\{http_code\}/$code}"
+location=''
+[[ ! -f $GHPKG_TEST_HTTP/$key.location ]] || location=$(<"$GHPKG_TEST_HTTP/$key.location")
+write=${write//%\{http_code\}/$code}
+[[ -z $write ]] || printf '%b' "${write//%\{redirect_url\}/$location}"

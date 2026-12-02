@@ -64,6 +64,30 @@ check_release_sources() {
   echo "Source links: all are files of the $tag release."
 }
 
+# The same for a redirect package: the PKGBUILD, at the latest version, must
+# download the file its _latest_url points to now. Returns 1 when it doesn't.
+check_redirect_sources() {
+  local pkg=$1 src
+  [[ -n $(pkgvar "$pkg" _latest_url) ]] || return 0
+  if ! fetch_latest_redirect "$pkg"; then
+    echo "Source links: not checked, because the latest version couldn't be found ($REDIRECT_ERROR)."
+    return 0
+  fi
+  if [[ $LATEST != "$(pkgvar "$pkg" pkgver)" || $LATEST_BUILD != "$(pkgvar "$pkg" _build)" ]]; then
+    echo "Source links: not checked, because the PKGBUILD isn't at the latest version (${LATEST}${LATEST_BUILD:+ $LATEST_BUILD})."
+    return 0
+  fi
+  while IFS= read -r src; do
+    if [[ $(source_url "$src") == "$LOCATION" ]]; then
+      echo "Source links: the PKGBUILD downloads the file _latest_url points to."
+      return 0
+    fi
+  done < <(pkgvar "$pkg" source)
+  echo "No source link is the file _latest_url points to: $LOCATION"
+  echo "  The build only passed because the file was in the cache already. 'ghpkg update' would fail to download it."
+  return 1
+}
+
 test_build() {
   (( $# == 1 )) || die "usage: ghpkg test-build <package>"
   local pkg=$1 dir log status=0 built original src missing
@@ -142,5 +166,5 @@ test_build() {
     fi
   fi
   echo
-  check_release_sources "$pkg"
+  check_release_sources "$pkg" && check_redirect_sources "$pkg"
 }
