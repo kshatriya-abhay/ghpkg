@@ -5,7 +5,7 @@ Install apps straight from their GitHub releases as real pacman packages, and ke
 Many projects attach a ready-made `.pkg.tar.zst` or `.deb` to every GitHub release. ghpkg keeps a small PKGBUILD for each app that repackages that file. pacman then tracks every file, removes the app cleanly, and checks dependencies, with no AUR helper and nothing compiled.
 
 - **For Arch Linux and Arch-based systems.** It needs `pacman` and `makepkg`.
-- **GitHub releases,** plus apps whose download link always redirects to their newest file (see [Apps that aren't on GitHub](#apps-that-arent-on-github)). Prebuilt files only.
+- **GitHub releases,** plus apps whose download link always redirects to their newest file, or that publish a page naming their newest version (see [Apps that aren't on GitHub](#apps-that-arent-on-github)). Prebuilt files only.
 - **x86_64.**
 
 ![ghpkg add storytold/pdfcraft, one frame per step: inspecting the release, choosing the name, conflicts and dependencies, saving the PKGBUILD, a test build, then installing with pacman](docs/ghpkg-add.gif)
@@ -136,7 +136,7 @@ If upstream's package has an install script (`.INSTALL`), copy what it does into
 
 ### Apps that aren't on GitHub
 
-Some apps have a stable download link that redirects to their newest file, such as Epic's launcher. A PKGBUILD for one sets `_latest_url` and `_latest_match` instead of `_ghrepo`:
+Some apps have a stable download link that redirects to their newest file, such as Epic's launcher, or a page that names their newest version, such as Android CLI. A PKGBUILD for one sets `_latest_url` and `_latest_match` instead of `_ghrepo`:
 
 ```bash
 pkgname=myapp-ghpkg
@@ -150,9 +150,21 @@ sha256sums=('…')
 ```
 
 - **ghpkg asks where `_latest_url` redirects,** without downloading, and matches `_latest_match` against that link. Its first group is the version. An optional second group is the build, kept in `_build`, for upstreams that ship new files under the same version: a new build raises `pkgrel`.
+- **Or `_latest_url` can be a small page that holds the version,** for upstreams whose "latest" links don't redirect. ghpkg reads the page (at most 4 KiB) and matches `_latest_match` against its text. Android CLI's launcher is one: Google's `METADATA` page reads `version=1.1.16919734`, and the versioned file sits at a fixed place:
+
+  ```bash
+  pkgname=android-cli-ghpkg
+  _latest_url=https://dl.google.com/android/cli/latest/linux_x86_64/METADATA
+  _latest_match='version=([0-9.]+)'
+  pkgver=1.1.16919734
+  pkgrel=1
+  source=("android-cli_${pkgver}_amd64.deb::https://dl.google.com/android/cli/latest/debian/pool/main/a/android-cli/android-cli_${pkgver}_amd64.deb")
+  ```
+
+  ghpkg tells the two kinds apart by the link's answer: a redirect, or a page. A link that serves a whole file instead is reported.
 - **Such sites publish no checksums,** so `ghpkg update` uses the hash of the download, and says so.
 - **Name it `<app>-ghpkg`,** not `-gh`, and check that the AUR doesn't have that name.
-- **`ghpkg test-build`** checks that `source=` downloads the file `_latest_url` points to. `inspect`, `describe` and `add` work with GitHub only, so write the PKGBUILD by hand or with the agent skill.
+- **`ghpkg test-build`** checks that `source=` downloads the file `_latest_url` redirects to, or, for a version page, that every source link answers for the latest version. `inspect`, `describe` and `add` work with GitHub only, so write the PKGBUILD by hand or with the agent skill.
 
 ## Omarchy
 

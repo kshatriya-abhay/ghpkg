@@ -237,6 +237,25 @@ pkgbuild() { cat "$GHPKG_ROOT/$1/PKGBUILD"; }
   grep -qx 'app-ghpkg 1.1-1' "$GHPKG_TEST_DB/installed"
 }
 
+@test "a version-page package gets the new version and the download's hash" {
+  make_page_pkgbuild app-ghpkg 1.0
+  installed app-ghpkg 1.0-1
+  printf 'version=1.1\n' | serve https://dl.example.com/latest/METADATA
+
+  run ghpkg update
+  [[ $status -eq 0 ]]
+  [[ $output == *"app-ghpkg: 1.0-1 -> 1.1"* ]]
+  [[ $output == *"dl.example.com publishes no checksums"* ]]
+  grep -qx 'pkgver=1.1' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx 'pkgrel=1' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  ! grep -q '^_build=' "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx "sha256sums=('hash-of-the-download')" "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  grep -qx 'app-ghpkg 1.1-1' "$GHPKG_TEST_DB/installed"
+
+  run ghpkg update
+  [[ $output == *"app-ghpkg 1.1-1 is up to date"* ]]
+}
+
 @test "a new build of the same version installs with pkgrel raised" {
   make_redirect_pkgbuild app-ghpkg 1.0 gaaa111
   installed app-ghpkg 1.0-1

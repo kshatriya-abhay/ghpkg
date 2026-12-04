@@ -64,10 +64,12 @@ check_release_sources() {
   echo "Source links: all are files of the $tag release."
 }
 
-# The same for a redirect package: the PKGBUILD, at the latest version, must
-# download the file its _latest_url points to now. Returns 1 when it doesn't.
+# The same for a package with a _latest_url, at the latest version. Through a
+# redirect, a source link must be the file the link points to now. Through a
+# version page, which names no file, every source link must answer. Returns 1
+# when they don't.
 check_redirect_sources() {
-  local pkg=$1 src
+  local pkg=$1 src url code bad=false
   [[ -n $(pkgvar "$pkg" _latest_url) ]] || return 0
   if ! fetch_latest_redirect "$pkg"; then
     echo "Source links: not checked, because the latest version couldn't be found ($REDIRECT_ERROR)."
@@ -75,6 +77,23 @@ check_redirect_sources() {
   fi
   if [[ $LATEST != "$(pkgvar "$pkg" pkgver)" || $LATEST_BUILD != "$(pkgvar "$pkg" _build)" ]]; then
     echo "Source links: not checked, because the PKGBUILD isn't at the latest version (${LATEST}${LATEST_BUILD:+ $LATEST_BUILD})."
+    return 0
+  fi
+  if [[ -z $LOCATION ]]; then
+    while IFS= read -r src; do
+      url=$(source_url "$src")
+      [[ $url == http*://* ]] || continue
+      code=$(curl -sS -I --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 1 \
+        -o /dev/null -w '%{http_code}' "$url" 2>/dev/null) || code=000
+      [[ $code == 200 || $code == 30[12378] ]] && continue
+      echo "Source link doesn't answer for version $LATEST (HTTP $code): $url"
+      bad=true
+    done < <(pkgvar "$pkg" source)
+    if $bad; then
+      echo "  The build only passed because the file was in the cache already. 'ghpkg update' would fail to download it."
+      return 1
+    fi
+    echo "Source links: each answers for version $LATEST."
     return 0
   fi
   while IFS= read -r src; do

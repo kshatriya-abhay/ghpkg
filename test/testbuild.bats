@@ -215,6 +215,33 @@ redirect_pkgbuild() {
   [[ $output == *"Source links: the PKGBUILD downloads the file _latest_url points to."* ]]
 }
 
+# The zst fixture as a version-page package: _latest_url is a page holding the version.
+page_pkgbuild() {
+  zst_pkgbuild
+  sed -i -e '/^_ghrepo=/d' \
+    -e "s|^pkgver=1.0\$|_latest_url=https://dl.example.com/latest/METADATA\n_latest_match='version=([0-9.]+)'\npkgver=1.0|" \
+    -e 's|^source=.*|source=("$_file::https://cdn.example.com/pool/$pkgver/$_file")|' \
+    "$GHPKG_ROOT/myapp-gh/PKGBUILD"
+  printf 'version=1.0\n' | serve https://dl.example.com/latest/METADATA
+}
+
+@test "test-build checks a version-page package's source links answer for the latest version" {
+  page_pkgbuild
+  serve https://cdn.example.com/pool/1.0/myapp-1.0-1-x86_64.pkg.tar.zst </dev/null
+  run ghpkg test-build myapp-gh
+  [[ $status -eq 0 ]]
+  [[ $output == *"Files: the same 3 files"* ]]
+  [[ $output == *"Source links: each answers for version 1.0."* ]]
+}
+
+@test "a version-page package whose source link doesn't answer fails" {
+  page_pkgbuild
+  run ghpkg test-build myapp-gh
+  [[ $status -eq 1 ]]
+  [[ $output == *"Source link doesn't answer for version 1.0 (HTTP 404): https://cdn.example.com/pool/1.0/myapp-1.0-1-x86_64.pkg.tar.zst"* ]]
+  [[ $output == *"The build only passed because the file was in the cache already."* ]]
+}
+
 @test "a redirect package whose source isn't the linked file fails" {
   redirect_pkgbuild
   serve_redirect https://dl.example.com/latest 'https://cdn.example.com/builds/1.0%2Bgaaa111/myapp-x86_64.pkg.tar.zst'

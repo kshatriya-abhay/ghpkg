@@ -3,13 +3,14 @@
 # writes, and logs each request (URL, headers and --data-urlencode values) to $GHPKG_TEST_LOG/curl.
 set -euo pipefail
 
-url='' out='' write='' fail=false headers=() data=()
+url='' out='' write='' fail=false headers=() data=() max=''
 while (( $# )); do
   case $1 in
     -o) out=$2; shift ;;
     -w) write=$2; shift ;;
     -H) headers+=("$2"); shift ;;
     --data-urlencode) data+=("$2"); shift ;;
+    --max-filesize) max=$2; shift ;;
     --max-time | --connect-timeout | --retry | --retry-delay) shift ;;
     --*) ;;
     -*) [[ $1 == *f* ]] && fail=true ;;
@@ -32,6 +33,8 @@ else
 fi
 
 $fail && (( code >= 400 )) && exit 22
+# Like curl: a body larger than --max-filesize is refused with exit 63.
+[[ -z $max ]] || (( $(stat -c %s "$body") <= max )) || exit 63
 
 if [[ -n $out ]]; then
   cp "$body" "$out"

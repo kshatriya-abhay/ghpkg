@@ -26,7 +26,7 @@ this skill when the user wants your help, or for a `.deb`.
 
 ## Apps that aren't on GitHub
 
-ghpkg can also track an app whose download link always redirects to its newest file (Epic's launcher, for example). Its PKGBUILD sets these instead of `_ghrepo`:
+ghpkg can also track an app whose download link always redirects to its newest file (Epic's launcher, for example), or whose site has a small page naming the newest version (Android CLI's `METADATA`, which reads `version=1.1.16919734`). Its PKGBUILD sets these instead of `_ghrepo`:
 
 ```bash
 _latest_url=https://example.com/download/myapp.deb          # the stable link
@@ -36,11 +36,11 @@ _build=g1a2b3c4      # only if the pattern has a second group; a new build raise
 source=("myapp-$pkgver-$_build.deb::https://cdn.example.com/builds/$pkgver%2B$_build/myapp.deb")
 ```
 
-`source=` must rebuild exactly the link `_latest_url` redirects to, without its query string. Change the steps like this:
+For a redirect, `source=` must rebuild exactly the link `_latest_url` redirects to, without its query string. For a version page, `_latest_match` is matched against the page's text, and `source=` builds the versioned file's link from `$pkgver`. Change the steps like this:
 
-- **Instead of `inspect` and `describe`:** find the stable link and check it with `curl -sI <link>`: it must answer 301, 302, 303, 307 or 308 with an https `location` that contains the version. Download the file into `~/.cache/ghpkg/sources/` and read it as `deb.md` says. No checksum is published: tell the user the PKGBUILD will use the hash of this download.
+- **Instead of `inspect` and `describe`:** find the stable link and check it with `curl -sI <link>`: it must answer 301, 302, 303, 307 or 308 with an https `location` that contains the version. If upstream has no such link, look for a page of at most 4 KiB that names the version (a `METADATA`, `VERSION` or `latest.json` file, for example), and a versioned download link built from it; check both with `curl`. Download the file into `~/.cache/ghpkg/sources/` and read it as `deb.md` says. No checksum is published: tell the user the PKGBUILD will use the hash of this download.
 - **Ask the user** about the link and the `_latest_match` pattern, alongside the source and name, and check the name `<app>-ghpkg` (not `-gh`) against the AUR yourself (`https://aur.archlinux.org/rpc/v5/search/<app>`).
-- **The rest is the same:** dependencies, root scripts, layout fixes, the whole PKGBUILD, then `ghpkg test-build`, which checks `source=` against where the link points.
+- **The rest is the same:** dependencies, root scripts, layout fixes, the whole PKGBUILD, then `ghpkg test-build`, which checks `source=` against where the link points, or, for a version page, that each source link answers.
 
 ## Reference files
 

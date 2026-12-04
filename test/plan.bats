@@ -112,11 +112,55 @@ latest() { serve_redirect https://dl.example.com/latest/app.deb "https://cdn.exa
   [[ $PLAN_ERROR == *"https://cdn.example.com/other/app.deb, doesn't match _latest_match"* ]]
 }
 
-@test "a link that doesn't redirect is reported" {
+@test "a link that serves a file instead of redirecting is reported" {
   make_redirect_pkgbuild app-ghpkg 1.0
-  serve https://dl.example.com/latest/app.deb 200 </dev/null
+  head -c 20000 /dev/zero | serve https://dl.example.com/latest/app.deb 200
   plan app-ghpkg || true
-  [[ $PLAN_ERROR == *"didn't redirect to a file (HTTP 200)"* ]]
+  [[ $PLAN_ERROR == *"https://dl.example.com/latest/app.deb serves a file, not a redirect or a version page"* ]]
+}
+
+@test "a link that answers with an error is reported" {
+  make_redirect_pkgbuild app-ghpkg 1.0
+  serve https://dl.example.com/latest/app.deb 404 </dev/null
+  plan app-ghpkg || true
+  [[ $PLAN_ERROR == *"didn't redirect to a file (HTTP 404)"* ]]
+}
+
+# --- Packages found through a version page -------------------------------------
+
+page() { printf 'version=%s\ntimestamp=1794538360\n' "$1" | serve https://dl.example.com/latest/METADATA; }
+
+@test "a version page with a newer version means 'release', at pkgrel 1" {
+  make_page_pkgbuild app-ghpkg 1.0
+  installed app-ghpkg 1.0-1
+  page 1.1
+  plan app-ghpkg
+  [[ $STATE == release && $LATEST == 1.1 && -z $LATEST_BUILD && $NEXT == 1.1-1 ]]
+  ! grep -q api.github.com "$GHPKG_TEST_LOG/curl"
+}
+
+@test "a version page at the installed version means 'ok'" {
+  make_page_pkgbuild app-ghpkg 1.0
+  installed app-ghpkg 1.0-1
+  page 1.0
+  plan app-ghpkg
+  [[ $STATE == ok ]]
+}
+
+@test "a version page that doesn't match _latest_match is reported" {
+  make_page_pkgbuild app-ghpkg 1.0
+  echo 'nothing here' | serve https://dl.example.com/latest/METADATA
+  plan app-ghpkg || true
+  [[ $PLAN_ERROR == *"the page at https://dl.example.com/latest/METADATA doesn't match _latest_match"* ]]
+}
+
+@test "a version on a page that isn't plain version text is refused" {
+  make_page_pkgbuild app-ghpkg 1.0
+  sed -i "s|^_latest_match=.*|_latest_match='version=([^[:space:]]+)'|" "$GHPKG_ROOT/app-ghpkg/PKGBUILD"
+  # shellcheck disable=SC2016
+  page '1.1$(id)'
+  plan app-ghpkg || true
+  [[ $PLAN_ERROR == *"the page at https://dl.example.com/latest/METADATA has no usable version in it"* ]]
 }
 
 @test "a redirect to plain http is refused" {

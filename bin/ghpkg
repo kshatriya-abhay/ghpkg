@@ -62,7 +62,7 @@ command_help() {
 Usage: ghpkg check-update
 
 Asks GitHub for each package's latest release (or, for a package that sets
-_latest_url, where that link redirects) and lists every package with its state: up to date, can be updated, or not installed. Ends with a summary
+_latest_url, where that link redirects or the version its page names) and lists every package with its state: up to date, can be updated, or not installed. Ends with a summary
 line. Changes nothing. Exits 1 if a package couldn't be checked.
 EOF
       ;;

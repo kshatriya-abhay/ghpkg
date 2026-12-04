@@ -69,6 +69,25 @@ EOF
   sed -i -e "s/NAME/$name/" -e "s/VERSION/$version/" -e "s/BUILD/$build/" "$GHPKG_ROOT/$name/PKGBUILD"
 }
 
+# make_page_pkgbuild name version: a package whose _latest_url is a small page
+# that holds the version, such as a launcher's METADATA file.
+make_page_pkgbuild() {
+  local name=$1 version=$2
+  mkdir -p "$GHPKG_ROOT/$name"
+  cat >"$GHPKG_ROOT/$name/PKGBUILD" <<'EOF'
+pkgname=NAME
+_latest_url=https://dl.example.com/latest/METADATA
+_latest_match='version=([0-9.]+)'
+pkgver=VERSION
+pkgrel=1
+arch=(x86_64)
+url="https://example.com"
+source=("app_${pkgver}_amd64.deb::https://dl.example.com/pool/app_${pkgver}_amd64.deb")
+sha256sums=('old')
+EOF
+  sed -i -e "s/NAME/$name/" -e "s/VERSION/$version/" "$GHPKG_ROOT/$name/PKGBUILD"
+}
+
 # serve_aur json name...: what the AUR answers, for its exact-name lookup and
 # for a name search on each given name.
 serve_aur() {
