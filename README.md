@@ -40,6 +40,7 @@ To install from the checkout without pacman tracking it, `make install` copies g
 | `ghpkg test-build <package>` | Builds a package without installing it, compares its files and their permissions with the release file, and checks that its download links are files of the latest release. |
 | `ghpkg skill install` | Links the ghpkg skill into your coding agents' skill folders (below). |
 | `ghpkg hook install [--update]` | On Omarchy, runs ghpkg after every `omarchy update` (below). |
+| `ghpkg aur-ignore [remove]` | Lists your installed ghpkg packages in pacman.conf's `IgnorePkg`, so AUR helpers skip them (below). |
 | `ghpkg help [command]` | Shows help. |
 
 `update` and `remove` need a terminal, because sudo asks for your password. Without one, ghpkg stops before downloading or changing anything.
@@ -87,6 +88,17 @@ Then ask your agent to add the app with ghpkg. The skill has it use `inspect`, `
 - the final PKGBUILD
 
 It never installs anything: it hands you the `ghpkg update` command to run yourself. The same skill helps with `.zst` releases, and with fixing an update that fails.
+
+## AUR helpers
+
+AUR helpers such as yay check every package that isn't from the official repos against the AUR, so they list your ghpkg packages as "Packages not in AUR", and would offer to replace one if the AUR ever gets a package with its name. `ghpkg aur-ignore` stops that: it writes one `IgnorePkg` line to `/etc/pacman.conf`, naming every installed package that has a PKGBUILD in your packages folder, and AUR helpers skip what pacman ignores.
+
+```bash
+ghpkg aur-ignore          # write the line, or bring it up to date
+ghpkg aur-ignore remove   # take it out
+```
+
+Run it again after installing or removing a package; `ghpkg update` and `ghpkg remove` remind you when the line is out of date. It leaves your own `IgnorePkg` lines alone, and asks for sudo only when the line changes. ghpkg itself installs with `pacman -U`, which doesn't read `IgnorePkg`. On Omarchy, `omarchy refresh pacman` replaces pacman.conf, so `aur-ignore` also installs a hook that writes the line again each time.
 
 ## Where things live
 

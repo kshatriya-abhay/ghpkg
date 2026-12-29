@@ -11,6 +11,8 @@ setup_ghpkg() {
   export GHPKG_TEST_HTTP=$BATS_TEST_TMPDIR/http
   export GHPKG_TEST_DB=$BATS_TEST_TMPDIR/db
   export GHPKG_TEST_LOG=$BATS_TEST_TMPDIR/log
+  # A pacman.conf of its own, so aur-ignore never reads or writes /etc/pacman.conf.
+  export GHPKG_PACMAN_CONF=$BATS_TEST_TMPDIR/pacman.conf
   mkdir -p "$GHPKG_ROOT" "$GHPKG_CACHE" "$GHPKG_TEST_HTTP" "$GHPKG_TEST_DB" "$GHPKG_TEST_LOG"
   touch "$GHPKG_TEST_DB"/{installed,repo,owners} "$GHPKG_TEST_LOG"/{curl,pacman,sudo,makepkg,updpkgsums}
   # The test packages depend on these, so the official repos have them.

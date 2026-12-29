@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# Puts ghpkg's IgnorePkg line back after `omarchy refresh pacman` replaces
+# /etc/pacman.conf, so AUR helpers such as yay keep skipping your ghpkg
+# packages. Omarchy runs it with sudo already unlocked.
+# Installed by `ghpkg aur-ignore`; `ghpkg aur-ignore remove` takes it out.
+
+command -v ghpkg >/dev/null || exit 0
+
+ghpkg aur-ignore

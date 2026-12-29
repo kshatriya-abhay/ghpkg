@@ -48,6 +48,9 @@ Omarchy:
   hook install [--update]
                         After every omarchy update, list (or with --update, install) updates.
 
+AUR helpers:
+  aur-ignore [remove]   List your installed ghpkg packages in pacman.conf's IgnorePkg, so yay skips them.
+
 Other:
   help [command]        Show help, for one command if given.
   --version             Show the version.
@@ -151,6 +154,23 @@ remove            take the hook out again
 status            show which hook is installed
 EOF
       ;;
+    aur-ignore) cat <<'EOF'
+Usage: ghpkg aur-ignore [remove]
+
+Writes one IgnorePkg line to the [options] section of /etc/pacman.conf, naming
+every installed package that has a PKGBUILD in ~/.config/pkgbuilds. AUR
+helpers such as yay then leave those packages out of their update checks, and
+stop listing them as "Packages not in AUR". ghpkg itself installs with pacman -U, which doesn't read IgnorePkg.
+
+Run it again after installing or removing a package: it rewrites the same line.
+Changes nothing, and needs no sudo, when the line is already up to date.
+
+On Omarchy it also installs a pre-refresh-pacman hook, because
+`omarchy refresh pacman` replaces pacman.conf: the hook writes the line again.
+
+remove   take ghpkg's line (and the Omarchy hook) out again
+EOF
+      ;;
     *) usage ;;
   esac
 }
@@ -177,5 +197,6 @@ case $cmd in
   test-build) require_system makepkg fakeroot bsdtar; test_build "$@" ;;
   skill) skill "$@" ;;
   hook) hook "$@" ;;
+  aur-ignore) require_system; aur_ignore "$@" ;;
   *) warn "unknown command '$cmd'"; usage >&2; exit 1 ;;
 esac

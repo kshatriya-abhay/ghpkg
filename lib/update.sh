@@ -109,7 +109,7 @@ update() {
   done
 
   echo
-  (( ${#done[@]} == 0 )) || echo "Updated: ${done[*]}"
+  (( ${#done[@]} == 0 )) || { echo "Updated: ${done[*]}"; aur_ignore_hint; }
   # When ghpkg just updated itself, its Omarchy hook may be out of date too.
   local self
   self=$(pacman -Qoq "$GHPKG_SHARE/integrations/omarchy/ghpkg-update.hook" 2>/dev/null) || self=
@@ -140,4 +140,5 @@ remove() {
   else
     echo "Kept $GHPKG_ROOT/$pkg. Install it again with: ghpkg update $pkg"
   fi
+  aur_ignore_hint
 }
