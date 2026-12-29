@@ -34,7 +34,7 @@ mkdir -p "$root"
 if [[ -d $root/ghpkg-gh ]]; then
   echo "$root/ghpkg-gh exists already; using it."
 else
-  cp -r "$here/packaging/ghpkg-gh" "$root/"
+  cp -R "$here/packaging/ghpkg-gh" "$root/"
   echo "Copied its PKGBUILD to $root/ghpkg-gh."
 fi
 "$ghpkg" update ghpkg-gh
